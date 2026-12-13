@@ -7,8 +7,8 @@ use crate::program_builder::option_offer::{
     offer_program_input, require_offer_utxos, setup_offer_with_premium,
 };
 
-use simplex::program::{ProgramError, ProgramTrait, WitnessTrait};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, RequiredSignature};
+use simplex::program::{ProgramError, ProgramTrait};
+use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput};
 
 use contracts::programs::option_offer::{OptionOffer, OptionOfferBranch};
 use contracts::programs::program::SimplexProgram;
@@ -42,12 +42,12 @@ fn exercise_option_offer(context: simplex::TestContext) -> anyhow::Result<()> {
         ft.add_program_input(
             PartialInput::new(utxo),
             offer_program_input(&option_offer, exercise_branch),
-            RequiredSignature::None,
+            None,
         );
     }
     ft.add_input(
         PartialInput::new(settlement_input),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     ft.add_output(PartialOutput::new(
         option_offer.get_script_pubkey(),
@@ -167,12 +167,12 @@ fn exercise_option_offer_rejects_wrong_settlement_amount(
         ft.add_program_input(
             PartialInput::new(utxo),
             offer_program_input(&option_offer, exercise_branch),
-            RequiredSignature::None,
+            None,
         );
     }
     ft.add_input(
         PartialInput::new(settlement_input),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     ft.add_output(PartialOutput::new(
         option_offer.get_script_pubkey(),
@@ -195,8 +195,8 @@ fn exercise_option_offer_rejects_wrong_settlement_amount(
         option_offer.parameters.settlement_asset_id,
     ));
 
-    let (pst, _) = ft.extract_pst();
-    let witness = OptionOffer::get_witness(exercise_branch).build_witness();
+    let (pst, _) = ft.extract_pst()?;
+    let witness = OptionOffer::get_witness(exercise_branch).into();
     let program_error = option_offer
         .get_program()
         .finalize(&pst, &witness, 0, context.get_network())
@@ -251,12 +251,12 @@ fn exercise_option_offer_rejects_partial_exercise_without_change_flag(
         ft.add_program_input(
             PartialInput::new(utxo),
             offer_program_input(&option_offer, exercise_branch),
-            RequiredSignature::None,
+            None,
         );
     }
     ft.add_input(
         PartialInput::new(settlement_input),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     ft.add_output(PartialOutput::new(
         option_offer.get_script_pubkey(),
@@ -284,8 +284,8 @@ fn exercise_option_offer_rejects_partial_exercise_without_change_flag(
         option_offer.parameters.premium_asset_id,
     ));
 
-    let (pst, _) = ft.extract_pst();
-    let witness = OptionOffer::get_witness(exercise_branch).build_witness();
+    let (pst, _) = ft.extract_pst()?;
+    let witness = OptionOffer::get_witness(exercise_branch).into();
     let program_error = option_offer
         .get_program()
         .finalize(&pst, &witness, 0, context.get_network())

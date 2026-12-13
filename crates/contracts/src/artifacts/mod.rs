@@ -2,6 +2,6 @@
 
 #![allow(clippy::all)]
 #[rustfmt::skip]
-pub mod options;
-#[rustfmt::skip]
 pub mod option_offer;
+#[rustfmt::skip]
+pub mod options;

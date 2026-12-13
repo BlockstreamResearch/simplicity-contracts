@@ -8,7 +8,9 @@ use crate::program_builder::option_offer::{
 
 use simplex::program::{ProgramError, ProgramTrait};
 use simplex::simplicityhl::elements::Sequence;
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, RequiredSignature};
+use simplex::transaction::{
+    FinalTransaction, NativeSignature, PartialInput, PartialOutput, ProgramSignature,
+};
 
 use contracts::programs::option_offer::OptionOfferBranch;
 use contracts::programs::program::SimplexProgram;
@@ -32,12 +34,12 @@ fn expiry_option_offer(context: simplex::TestContext) -> anyhow::Result<()> {
         ft.add_program_input(
             locked_input(utxo, locktime),
             offer_program_input(&option_offer, OptionOfferBranch::Expiry),
-            RequiredSignature::Witness("USER_SIGHASH_ALL".to_string()),
+            Some(ProgramSignature::new("USER_SIGHASH_ALL")),
         );
     }
     ft.add_input(
         locked_input(get_lbtc_utxo(&context)?, locktime),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
 
     let receiver_script_pubkey = signer.get_address().script_pubkey();
@@ -91,12 +93,12 @@ fn expiry_option_offer_rejects_missing_locktime(
         ft.add_program_input(
             PartialInput::new(utxo).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
             offer_program_input(&option_offer, OptionOfferBranch::Expiry),
-            RequiredSignature::Witness("USER_SIGHASH_ALL".to_string()),
+            Some(ProgramSignature::new("USER_SIGHASH_ALL")),
         );
     }
     ft.add_input(
         PartialInput::new(get_lbtc_utxo(&context)?).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
 
     let receiver_script_pubkey = signer.get_address().script_pubkey();
@@ -111,7 +113,7 @@ fn expiry_option_offer_rejects_missing_locktime(
         option_offer.parameters.premium_asset_id,
     ));
 
-    let (pst, _) = ft.extract_pst();
+    let (pst, _) = ft.extract_pst()?;
     let witness =
         witness_with_user_sighash(&context, &option_offer, OptionOfferBranch::Expiry, &pst)?;
     let program_error = option_offer

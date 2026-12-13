@@ -3,7 +3,7 @@ use simplex::simplicityhl::elements::{Address, AddressParams, Script, taproot};
 
 use simplex::simplicityhl::simplicity::Cmr;
 use simplex::simplicityhl::simplicity::bitcoin::{XOnlyPublicKey, secp256k1};
-use simplex::simplicityhl::simplicity::hashes::{Hash, HashEngine, sha256};
+use simplex::simplicityhl::simplicity::hashes::{HashEngine, sha256};
 use simplex::simplicityhl::{Arguments, CompiledProgram};
 
 use super::error::ProgramError;
@@ -127,7 +127,10 @@ pub fn state_taproot_spend_info(
     let builder = taproot::TaprootBuilder::new()
         .add_leaf_with_ver(1, script, version)
         .expect("tap tree should be valid")
-        .add_hidden(1, state_hash)
+        .add_hidden(
+            1,
+            taproot::TapNodeHash::from_byte_array(state_hash.to_byte_array()),
+        )
         .expect("tap tree should be valid");
 
     builder

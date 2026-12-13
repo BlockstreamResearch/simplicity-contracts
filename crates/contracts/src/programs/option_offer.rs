@@ -28,9 +28,9 @@ pub struct OptionOfferParameters {
 impl From<OptionOfferParameters> for OptionOfferArguments {
     fn from(value: OptionOfferParameters) -> Self {
         Self {
-            collateral_asset_id: value.collateral_asset_id.into_inner().0,
-            premium_asset_id: value.premium_asset_id.into_inner().0,
-            settlement_asset_id: value.settlement_asset_id.into_inner().0,
+            collateral_asset_id: value.collateral_asset_id.to_byte_array(),
+            premium_asset_id: value.premium_asset_id.to_byte_array(),
+            settlement_asset_id: value.settlement_asset_id.to_byte_array(),
             collateral_per_contract: value.collateral_per_contract,
             premium_per_collateral: value.premium_per_collateral,
             expiry_time: value.expiry_time,

@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 
-use simplex::simplicityhl::elements::hex::FromHex;
+use simplex::simplicityhl::elements::AssetId;
 use simplex::simplicityhl::num::U256;
-use simplex::simplicityhl::{Arguments, str::WitnessName, value::UIntValue};
+use simplex::simplicityhl::{
+    Arguments, TemplateProgramWitness, WitnessNameToValueMap, value::UIntValue,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StorageArguments {
@@ -39,16 +41,19 @@ impl StorageArguments {
 /// Panics if the slot asset hex string is invalid.
 #[must_use]
 pub fn build_storage_arguments(args: &StorageArguments) -> Arguments {
-    let mut slot_id = <[u8; 32]>::from_hex(args.slot_asset()).unwrap();
-    slot_id.reverse();
+    let slot_id = args
+        .slot_asset()
+        .parse::<AssetId>()
+        .unwrap()
+        .to_byte_array();
 
-    Arguments::from(HashMap::from([
+    Arguments::from_map(HashMap::from([
         (
-            WitnessName::from_str_unchecked("SLOT_ID"),
+            TemplateProgramWitness::parameter_from_str("SLOT_ID"),
             simplex::simplicityhl::Value::from(UIntValue::U256(U256::from_byte_array(slot_id))),
         ),
         (
-            WitnessName::from_str_unchecked("USER"),
+            TemplateProgramWitness::parameter_from_str("USER"),
             simplex::simplicityhl::Value::from(UIntValue::U256(U256::from_byte_array(
                 args.public_key,
             ))),

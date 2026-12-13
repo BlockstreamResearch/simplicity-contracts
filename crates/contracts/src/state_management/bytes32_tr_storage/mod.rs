@@ -13,7 +13,7 @@ use simplex::simplicityhl::simplicity::elements::taproot::TaprootSpendInfo;
 use simplex::simplicityhl::simplicity::jet::elements::ElementsEnv;
 use simplex::simplicityhl::simplicity::{Cmr, RedeemNode};
 use simplex::simplicityhl::tracker::TrackerLogLevel;
-use simplex::simplicityhl::{CompiledProgram, TemplateProgram};
+use simplex::simplicityhl::{CompiledProgram, TemplateAst};
 
 mod build_witness;
 
@@ -26,8 +26,8 @@ pub const BYTES32_TR_STORAGE_SOURCE: &str = include_str!("source_simf/bytes32_tr
 /// # Panics
 /// Panics if the embedded source fails to compile (should never happen).
 #[must_use]
-pub fn get_bytes32_tr_template_program() -> TemplateProgram {
-    TemplateProgram::new(BYTES32_TR_STORAGE_SOURCE, Box::new(ElementsJetHinter))
+pub fn get_bytes32_tr_template_program() -> TemplateAst {
+    TemplateAst::new(BYTES32_TR_STORAGE_SOURCE, Box::new(ElementsJetHinter))
         .expect("embedded source should compile")
 }
 
@@ -82,7 +82,6 @@ mod bytes32_tr_tests {
     use simplex::simplicityhl::elements::pset::{Input, Output, PartiallySignedTransaction};
     use simplex::simplicityhl::elements::{self, AssetId, OutPoint, Script, Txid};
     use simplex::simplicityhl::simplicity::elements::taproot::ControlBlock;
-    use simplex::simplicityhl::simplicity::hashes::Hash as _;
     use simplex::simplicityhl::simplicity::jet::elements::ElementsEnv;
 
     #[test]
@@ -105,7 +104,7 @@ mod bytes32_tr_tests {
         let new_script_pubkey = Script::new_v1_p2tr_tweaked(new_spend_info.output_key());
 
         let mut pst = PartiallySignedTransaction::new_v2();
-        let outpoint0 = OutPoint::new(Txid::from_slice(&[0; 32])?, 0);
+        let outpoint0 = OutPoint::new(Txid::from_byte_array([0; 32]), 0);
         pst.add_input(Input::from_prevout(outpoint0));
         pst.add_output(Output::new_explicit(
             new_script_pubkey,
@@ -131,7 +130,7 @@ mod bytes32_tr_tests {
             cmr,
             ControlBlock::from_slice(&control_block.serialize())?,
             None,
-            elements::BlockHash::all_zeros(),
+            elements::BlockHash::from_byte_array([0; 32]),
         );
 
         assert!(

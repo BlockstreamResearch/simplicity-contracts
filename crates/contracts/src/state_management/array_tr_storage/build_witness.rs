@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use simplex::simplicityhl::num::U256;
 use simplex::simplicityhl::types::UIntType;
 use simplex::simplicityhl::value::{UIntValue, ValueConstructible};
-use simplex::simplicityhl::{WitnessValues, str::WitnessName};
+use simplex::simplicityhl::{TemplateProgramWitness, WitnessNameToValueMap, WitnessValues};
 
 // Storage is represented as 3 u256 slots.
 // This is a constant because Simplicity cannot initialise an array using 'param'.
@@ -56,13 +56,13 @@ impl Default for State {
 pub fn build_array_tr_storage_witness(state: &State, changed_index: u16) -> WitnessValues {
     let values = state.to_simplicity_values();
 
-    simplex::simplicityhl::WitnessValues::from(HashMap::from([
+    WitnessValues::from_map(HashMap::from([
         (
-            WitnessName::from_str_unchecked("STATE"),
+            TemplateProgramWitness::witness_from_str("STATE"),
             simplex::simplicityhl::Value::array(values, UIntType::U256.into()),
         ),
         (
-            WitnessName::from_str_unchecked("CHANGED_INDEX"),
+            TemplateProgramWitness::witness_from_str("CHANGED_INDEX"),
             simplex::simplicityhl::Value::from(UIntValue::U16(changed_index)),
         ),
     ]))

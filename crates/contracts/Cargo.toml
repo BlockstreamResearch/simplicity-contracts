@@ -1,9 +1,9 @@
 [package]
 name = "contracts"
 version = "0.1.0"
-edition = "2024"
+edition.workspace = true
 description = "Simplicity contract templates and helpers"
-license = "MIT OR Apache-2.0"
+license.workspace = true
 repository = "https://github.com/BlockstreamResearch/simplicity-contracts"
 readme = "README.md"
 keywords = ["simplicity", "liquid", "bitcoin", "elements", "contracts"]
@@ -23,7 +23,6 @@ thiserror = "2"
 
 smplx-std = { workspace = true }
 
-lwk_common = { workspace = true }
-
 [dev-dependencies]
 anyhow = "1"
+lwk_common = { workspace = true }

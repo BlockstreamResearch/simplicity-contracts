@@ -10,9 +10,9 @@ use crate::program_builder::options::{
 use contracts::programs::options::{Options, OptionsBranch};
 use contracts::programs::program::SimplexProgram;
 
-use simplex::program::{ProgramError, ProgramTrait, WitnessTrait};
+use simplex::program::{ProgramError, ProgramTrait};
 use simplex::simplicityhl::elements::{Script, Sequence};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, RequiredSignature};
+use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput};
 
 #[simplex::test]
 fn exercise_options(context: simplex::TestContext) -> anyhow::Result<()> {
@@ -115,17 +115,14 @@ fn exercise_options_with_change(context: simplex::TestContext) -> anyhow::Result
                 settlement_amount: exercised_settlement_amount,
             },
         ),
-        RequiredSignature::None,
+        None,
     );
     for input in [
         option_token_input,
         settlement_input,
         get_lbtc_utxo(&context)?,
     ] {
-        ft.add_input(
-            locked_input(input, locktime),
-            RequiredSignature::NativeEcdsa,
-        );
+        ft.add_input(locked_input(input, locktime), Some(NativeSignature::Ecdsa));
     }
     ft.add_output(PartialOutput::new(
         funded.options.get_script_pubkey(),
@@ -217,7 +214,7 @@ fn exercise_options_rejects_missing_locktime(context: simplex::TestContext) -> a
     ft.add_program_input(
         PartialInput::new(locked_collateral).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
         options_program_input(&funded.options, exercise_branch),
-        RequiredSignature::None,
+        None,
     );
     for input in [
         option_token_input,
@@ -226,7 +223,7 @@ fn exercise_options_rejects_missing_locktime(context: simplex::TestContext) -> a
     ] {
         ft.add_input(
             PartialInput::new(input).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
-            RequiredSignature::NativeEcdsa,
+            Some(NativeSignature::Ecdsa),
         );
     }
     ft.add_output(PartialOutput::new(
@@ -245,8 +242,8 @@ fn exercise_options_rejects_missing_locktime(context: simplex::TestContext) -> a
         parameters.collateral_asset_id,
     ));
 
-    let (pst, _) = ft.extract_pst();
-    let witness = Options::get_witness(exercise_branch).build_witness();
+    let (pst, _) = ft.extract_pst()?;
+    let witness = Options::get_witness(exercise_branch).into();
     let program_error = funded
         .options
         .get_program()

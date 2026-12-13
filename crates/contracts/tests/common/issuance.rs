@@ -3,7 +3,7 @@
 use crate::common::signer::{finalize_and_broadcast, get_lbtc_utxo};
 
 use simplex::transaction::partial_input::IssuanceInput;
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, RequiredSignature};
+use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput};
 
 use simplex::simplicityhl::elements::secp256k1_zkp::rand::RngCore;
 use simplex::simplicityhl::elements::{AssetId, Txid};
@@ -34,7 +34,7 @@ pub fn issue_asset(
     let issuance_details = ft.add_issuance_input(
         PartialInput::new(first_utxo.clone()),
         IssuanceInput::new_issuance(asset_amount, 0, asset_entropy),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
 
     let signer_script_pubkey = signer.get_address().script_pubkey();
@@ -45,7 +45,7 @@ pub fn issue_asset(
         issuance_details.asset_id,
     ));
 
-    let (utxo_asset_id, utxo_amount) = (first_utxo.asset(), first_utxo.amount());
+    let (utxo_asset_id, utxo_amount) = (first_utxo.asset()?, first_utxo.amount()?);
 
     ft.add_output(PartialOutput::new(
         signer_script_pubkey,

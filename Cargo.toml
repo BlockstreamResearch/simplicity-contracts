@@ -12,6 +12,6 @@ edition = "2024"
 multiple_crate_versions = "allow"
 
 [workspace.dependencies]
-smplx-std = "0.0.8"
+smplx-std = { git = "https://github.com/KyrylR/smplx", rev = "0eb7775ea6804e31bc5196051f6dfec72e5b280f" }
 
-lwk_common = "0.17.0"
+lwk_common = "0.21.0"

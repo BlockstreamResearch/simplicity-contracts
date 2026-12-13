@@ -16,10 +16,10 @@ fn fund_options_contract(context: simplex::TestContext) -> anyhow::Result<()> {
     let funding_tx = provider.fetch_transaction(&funded.funding_txid)?;
     assert_eq!(funded.option_reissuance_token.outpoint.vout, 0);
     assert_eq!(
-        funded.option_reissuance_token.asset(),
+        funded.option_reissuance_token.asset()?,
         parameters.option_reissuance_token_asset
     );
-    assert_eq!(funded.option_reissuance_token.amount(), 1);
+    assert_eq!(funded.option_reissuance_token.amount()?, 1);
     assert_eq!(
         funded.option_reissuance_token.txout.script_pubkey,
         funded.options.get_script_pubkey()
@@ -27,10 +27,10 @@ fn fund_options_contract(context: simplex::TestContext) -> anyhow::Result<()> {
 
     assert_eq!(funded.grantor_reissuance_token.outpoint.vout, 1);
     assert_eq!(
-        funded.grantor_reissuance_token.asset(),
+        funded.grantor_reissuance_token.asset()?,
         parameters.grantor_reissuance_token_asset
     );
-    assert_eq!(funded.grantor_reissuance_token.amount(), 1);
+    assert_eq!(funded.grantor_reissuance_token.amount()?, 1);
     assert_eq!(
         funded.grantor_reissuance_token.txout.script_pubkey,
         funded.options.get_script_pubkey()

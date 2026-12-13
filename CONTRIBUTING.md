@@ -10,7 +10,7 @@
 
   ```sh
   curl -L https://raw.githubusercontent.com/BlockstreamResearch/smplx/master/simplexup/install | bash
-  simplexup --install v0.0.8
+  simplexup --install v0.2.0
   ```
 
 ### Building

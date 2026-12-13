@@ -7,9 +7,7 @@ use crate::common::filters::{
 use simplex::provider::SimplicityNetwork;
 use simplex::signer::Signer;
 use simplex::simplicityhl::elements::{AssetId, Txid};
-use simplex::transaction::{
-    FinalTransaction, PartialInput, PartialOutput, RequiredSignature, UTXO,
-};
+use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput, UTXO};
 
 pub fn finalize_and_broadcast(
     context: &simplex::TestContext,
@@ -43,7 +41,7 @@ pub fn ensure_exact_signer_utxo(
             )
         })?;
 
-    let split_ft = get_split_utxo_ft(funding_utxo, vec![amount], signer, *context.get_network());
+    let split_ft = get_split_utxo_ft(funding_utxo, vec![amount], signer, *context.get_network())?;
     let _ = finalize_and_broadcast(context, &split_ft)?;
 
     find_signer_utxo_by_asset_and_amount(signer, asset_id, amount, AmountFilter::EqualTo)
@@ -52,17 +50,16 @@ pub fn ensure_exact_signer_utxo(
         })
 }
 
-#[must_use]
-pub fn get_split_utxo_ft(
+fn get_split_utxo_ft(
     utxo: UTXO,
     amounts: Vec<u64>,
     signer: &Signer,
     network: SimplicityNetwork,
-) -> FinalTransaction {
-    let (utxo_asset_id, utxo_amount) = (utxo.asset(), utxo.amount());
+) -> anyhow::Result<FinalTransaction> {
+    let (utxo_asset_id, utxo_amount) = (utxo.asset()?, utxo.amount()?);
 
     let mut ft = FinalTransaction::new();
-    ft.add_input(PartialInput::new(utxo), RequiredSignature::NativeEcdsa);
+    ft.add_input(PartialInput::new(utxo), Some(NativeSignature::Ecdsa));
 
     let signer_script_pubkey = signer.get_address().script_pubkey();
     let mut total_amount = 0;
@@ -89,7 +86,7 @@ pub fn get_split_utxo_ft(
         ));
     }
 
-    ft
+    Ok(ft)
 }
 
 pub fn split_first_signer_utxo(
@@ -102,7 +99,7 @@ pub fn split_first_signer_utxo(
         .first()
         .expect("Signer does not have any utxos");
 
-    let ft = get_split_utxo_ft(signer_utxo.clone(), amounts, signer, *context.get_network());
+    let ft = get_split_utxo_ft(signer_utxo.clone(), amounts, signer, *context.get_network())?;
     finalize_and_broadcast(context, &ft)
 }
 

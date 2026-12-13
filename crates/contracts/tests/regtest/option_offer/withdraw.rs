@@ -10,7 +10,9 @@ use crate::program_builder::option_offer::{
 };
 
 use simplex::program::{ProgramError, ProgramTrait};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, RequiredSignature};
+use simplex::transaction::{
+    FinalTransaction, NativeSignature, PartialInput, PartialOutput, ProgramSignature,
+};
 
 use contracts::programs::option_offer::{OptionOffer, OptionOfferBranch};
 use contracts::programs::program::SimplexProgram;
@@ -34,11 +36,11 @@ fn build_withdraw_ft(
     ft.add_program_input(
         PartialInput::new(settlement_program_utxo),
         offer_program_input(option_offer, OptionOfferBranch::Withdraw),
-        RequiredSignature::Witness("USER_SIGHASH_ALL".to_string()),
+        Some(ProgramSignature::new("USER_SIGHASH_ALL")),
     );
     ft.add_input(
         PartialInput::new(get_lbtc_utxo(context)?),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     for output in outputs {
         ft.add_output(output);
@@ -157,7 +159,7 @@ fn withdraw_option_offer_rejects_invalid_signature(
         )],
     )?;
 
-    let (pst, _) = withdraw_ft.extract_pst();
+    let (pst, _) = withdraw_ft.extract_pst()?;
     let witness =
         witness_with_user_sighash(&context, &option_offer, OptionOfferBranch::Withdraw, &pst)?;
     let program_error = option_offer
@@ -200,7 +202,7 @@ fn withdraw_option_offer_rejects_partial_output_amount(
         ],
     )?;
 
-    let (pst, _) = withdraw_ft.extract_pst();
+    let (pst, _) = withdraw_ft.extract_pst()?;
     let witness =
         witness_with_user_sighash(&context, &option_offer, OptionOfferBranch::Withdraw, &pst)?;
     let program_error = option_offer

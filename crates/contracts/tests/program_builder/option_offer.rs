@@ -9,17 +9,12 @@ use crate::common::signer::{
     ensure_exact_signer_utxo, finalize_and_broadcast, get_lbtc_utxo, split_first_signer_utxo,
 };
 
-use std::collections::HashMap;
-
-use simplex::program::WitnessTrait;
 use simplex::signer::SignerTrait;
+use simplex::simplicityhl::WitnessValues;
 use simplex::simplicityhl::elements::Txid;
 use simplex::simplicityhl::elements::pset::PartiallySignedTransaction;
-use simplex::simplicityhl::str::WitnessName;
-use simplex::simplicityhl::value::ValueConstructible;
-use simplex::simplicityhl::{Value, WitnessValues};
 use simplex::transaction::{
-    FinalTransaction, PartialInput, PartialOutput, ProgramInput, RequiredSignature, UTXO,
+    FinalTransaction, NativeSignature, PartialInput, PartialOutput, ProgramInput, SigMessage, UTXO,
 };
 
 use contracts::programs::option_offer::{OptionOffer, OptionOfferBranch, OptionOfferParameters};
@@ -107,11 +102,11 @@ pub fn create_option_offer_with_premium(
     let mut ft = FinalTransaction::new();
     ft.add_input(
         PartialInput::new(collateral_input),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     ft.add_input(
         PartialInput::new(premium_input),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     ft.add_output(PartialOutput::new(
         option_offer.get_script_pubkey(),
@@ -185,7 +180,7 @@ pub fn deposit_to_option_offer(
 
     ft.add_input(
         PartialInput::new(first_utxo.clone()),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
 
     ft.add_output(PartialOutput::new(
@@ -205,7 +200,7 @@ pub fn deposit_to_option_offer(
 pub fn offer_program_input(option_offer: &OptionOffer, branch: OptionOfferBranch) -> ProgramInput {
     ProgramInput::new(
         Box::new(option_offer.get_program().clone()),
-        Box::new(OptionOffer::get_witness(branch)),
+        OptionOffer::get_witness(branch),
     )
 }
 
@@ -264,12 +259,12 @@ pub fn exercise_offer_partially(
         ft.add_program_input(
             PartialInput::new(utxo),
             offer_program_input(option_offer, exercise_branch),
-            RequiredSignature::None,
+            None,
         );
     }
     ft.add_input(
         PartialInput::new(settlement_input),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     ft.add_output(PartialOutput::new(
         option_offer.get_script_pubkey(),
@@ -313,16 +308,11 @@ pub fn witness_with_user_sighash(
         option_offer.get_program(),
         0,
         context.get_network(),
+        None,
+        &SigMessage::Sighash,
     )?;
 
-    let mut signed_witness = HashMap::new();
-    for (name, value) in OptionOffer::get_witness(branch).build_witness().iter() {
-        signed_witness.insert(name.clone(), value.clone());
-    }
-    signed_witness.insert(
-        WitnessName::from_str_unchecked("USER_SIGHASH_ALL"),
-        Value::byte_array(signature.serialize()),
-    );
-
-    Ok(WitnessValues::from(signed_witness))
+    let mut witness = OptionOffer::get_witness(branch);
+    witness.user_sighash_all = signature.serialize();
+    Ok(witness.into())
 }

@@ -15,7 +15,7 @@ use simplex::simplicityhl::simplicity::hashes::sha256;
 use simplex::simplicityhl::simplicity::jet::elements::ElementsEnv;
 use simplex::simplicityhl::simplicity::{Cmr, RedeemNode};
 use simplex::simplicityhl::tracker::TrackerLogLevel;
-use simplex::simplicityhl::{Arguments, CompiledProgram, TemplateProgram};
+use simplex::simplicityhl::{Arguments, CompiledProgram, TemplateAst};
 
 mod build_witness;
 
@@ -28,8 +28,8 @@ pub const ARRAY_TR_STORAGE_SOURCE: &str = include_str!("source_simf/array_tr_sto
 /// # Panics
 /// Panics if the embedded source fails to compile (should never happen).
 #[must_use]
-pub fn get_array_tr_storage_template_program() -> TemplateProgram {
-    TemplateProgram::new(ARRAY_TR_STORAGE_SOURCE, Box::new(ElementsJetHinter))
+pub fn get_array_tr_storage_template_program() -> TemplateAst {
+    TemplateAst::new(ARRAY_TR_STORAGE_SOURCE, Box::new(ElementsJetHinter))
         .expect("embedded source should compile")
 }
 
@@ -99,7 +99,6 @@ mod array_tr_storage_tests {
     use simplex::simplicityhl::elements::pset::{Input, Output, PartiallySignedTransaction};
     use simplex::simplicityhl::elements::{AssetId, BlockHash, OutPoint, Script, Txid};
     use simplex::simplicityhl::simplicity::elements::taproot::ControlBlock;
-    use simplex::simplicityhl::simplicity::hashes::Hash as _;
     use simplex::simplicityhl::simplicity::jet::elements::{ElementsEnv, ElementsUtxo};
 
     #[test]
@@ -124,7 +123,7 @@ mod array_tr_storage_tests {
         let new_script_pubkey = Script::new_v1_p2tr_tweaked(new_spend_info.output_key());
 
         let mut pst = PartiallySignedTransaction::new_v2();
-        let outpoint0 = OutPoint::new(Txid::from_slice(&[0; 32])?, 0);
+        let outpoint0 = OutPoint::new(Txid::from_byte_array([0; 32]), 0);
         pst.add_input(Input::from_prevout(outpoint0));
         pst.add_output(Output::new_explicit(
             new_script_pubkey,
@@ -148,7 +147,7 @@ mod array_tr_storage_tests {
             cmr,
             ControlBlock::from_slice(&control_block.serialize())?,
             None,
-            BlockHash::all_zeros(),
+            BlockHash::from_byte_array([0; 32]),
         );
 
         assert!(

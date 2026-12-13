@@ -9,7 +9,7 @@ use contracts::programs::options::OptionsBranch;
 use contracts::programs::program::SimplexProgram;
 
 use simplex::simplicityhl::elements::Script;
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, RequiredSignature};
+use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput};
 
 #[simplex::test]
 fn cancel_options(context: simplex::TestContext) -> anyhow::Result<()> {
@@ -36,14 +36,14 @@ fn cancel_options(context: simplex::TestContext) -> anyhow::Result<()> {
                 collateral_amount: TOTAL_COLLATERAL_AMOUNT,
             },
         ),
-        RequiredSignature::None,
+        None,
     );
     for input in [
         option_token_input,
         grantor_token_input,
         get_lbtc_utxo(&context)?,
     ] {
-        ft.add_input(PartialInput::new(input), RequiredSignature::NativeEcdsa);
+        ft.add_input(PartialInput::new(input), Some(NativeSignature::Ecdsa));
     }
     ft.add_output(PartialOutput::new(
         Script::new_op_return(b"burn"),
@@ -125,14 +125,14 @@ fn cancel_options_with_change(context: simplex::TestContext) -> anyhow::Result<(
                 collateral_amount: returned_collateral_amount,
             },
         ),
-        RequiredSignature::None,
+        None,
     );
     for input in [
         option_token_input,
         grantor_token_input,
         get_lbtc_utxo(&context)?,
     ] {
-        ft.add_input(PartialInput::new(input), RequiredSignature::NativeEcdsa);
+        ft.add_input(PartialInput::new(input), Some(NativeSignature::Ecdsa));
     }
     ft.add_output(PartialOutput::new(
         funded.options.get_script_pubkey(),

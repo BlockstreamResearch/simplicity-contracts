@@ -13,10 +13,9 @@ use simplex::simplicityhl::simplicity::bitcoin::XOnlyPublicKey;
 use simplex::simplicityhl::simplicity::bitcoin::key::Keypair;
 use simplex::simplicityhl::simplicity::bitcoin::secp256k1;
 use simplex::simplicityhl::simplicity::elements::{Address, AddressParams, Transaction};
-use simplex::simplicityhl::simplicity::hashes::Hash as _;
 use simplex::simplicityhl::simplicity::jet::elements::ElementsEnv;
 use simplex::simplicityhl::tracker::TrackerLogLevel;
-use simplex::simplicityhl::{CompiledProgram, TemplateProgram};
+use simplex::simplicityhl::{CompiledProgram, TemplateAst};
 
 mod build_arguments;
 mod build_witness;
@@ -31,8 +30,8 @@ pub const SIMPLE_STORAGE_SOURCE: &str = include_str!("source_simf/simple_storage
 /// # Panics
 /// Panics if the embedded source fails to compile (should never happen).
 #[must_use]
-pub fn get_storage_template_program() -> TemplateProgram {
-    TemplateProgram::new(SIMPLE_STORAGE_SOURCE, Box::new(ElementsJetHinter))
+pub fn get_storage_template_program() -> TemplateAst {
+    TemplateAst::new(SIMPLE_STORAGE_SOURCE, Box::new(ElementsJetHinter))
         .expect("embedded source should compile")
 }
 
@@ -129,8 +128,8 @@ mod simple_storage_tests {
         )?;
 
         let mut pst = PartiallySignedTransaction::new_v2();
-        let outpoint0 = OutPoint::new(Txid::from_slice(&[2; 32])?, 0);
-        let outpoint1 = OutPoint::new(Txid::from_slice(&[3; 32])?, 1);
+        let outpoint0 = OutPoint::new(Txid::from_byte_array([2; 32]), 0);
+        let outpoint1 = OutPoint::new(Txid::from_byte_array([3; 32]), 1);
 
         pst.add_input(Input::from_prevout(outpoint0));
         pst.add_input(Input::from_prevout(outpoint1));
@@ -169,7 +168,7 @@ mod simple_storage_tests {
             simplex::simplicityhl::simplicity::Cmr::from_byte_array([0; 32]),
             ControlBlock::from_slice(&[0xc0; 33])?,
             None,
-            elements::BlockHash::all_zeros(),
+            elements::BlockHash::from_byte_array([0; 32]),
         );
 
         assert!(
@@ -204,7 +203,7 @@ mod simple_storage_tests {
         )?;
 
         let mut pst = PartiallySignedTransaction::new_v2();
-        let outpoint0 = OutPoint::new(Txid::from_slice(&[4; 32])?, 0);
+        let outpoint0 = OutPoint::new(Txid::from_byte_array([4; 32]), 0);
 
         pst.add_input(Input::from_prevout(outpoint0));
 
@@ -239,7 +238,7 @@ mod simple_storage_tests {
             simplex::simplicityhl::simplicity::Cmr::from_byte_array([0; 32]),
             ControlBlock::from_slice(&[0xc0; 33])?,
             None,
-            elements::BlockHash::all_zeros(),
+            elements::BlockHash::from_byte_array([0; 32]),
         );
 
         assert!(

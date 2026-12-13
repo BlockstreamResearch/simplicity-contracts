@@ -11,9 +11,9 @@ use crate::program_builder::options::{
 use contracts::programs::options::{Options, OptionsBranch};
 use contracts::programs::program::SimplexProgram;
 
-use simplex::program::{ProgramError, ProgramTrait, WitnessTrait};
+use simplex::program::{ProgramError, ProgramTrait};
 use simplex::simplicityhl::elements::{Script, Sequence};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, RequiredSignature};
+use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput};
 
 #[simplex::test]
 fn settle_options(context: simplex::TestContext) -> anyhow::Result<()> {
@@ -46,15 +46,15 @@ fn settle_options(context: simplex::TestContext) -> anyhow::Result<()> {
                 settlement_amount: EXPECTED_SETTLEMENT_AMOUNT,
             },
         ),
-        RequiredSignature::None,
+        None,
     );
     settlement_ft.add_input(
         locked_input(grantor_token_input, locktime),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     settlement_ft.add_input(
         locked_input(get_lbtc_utxo(&context)?, locktime),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     settlement_ft.add_output(PartialOutput::new(
         Script::new_op_return(b"burn"),
@@ -140,15 +140,15 @@ fn settle_options_with_change(context: simplex::TestContext) -> anyhow::Result<(
                 settlement_amount: settled_settlement_amount,
             },
         ),
-        RequiredSignature::None,
+        None,
     );
     settlement_ft.add_input(
         locked_input(grantor_token_input, locktime),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     settlement_ft.add_input(
         locked_input(get_lbtc_utxo(&context)?, locktime),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     settlement_ft.add_output(PartialOutput::new(
         funded.options.get_script_pubkey(),
@@ -225,15 +225,15 @@ fn settle_options_rejects_missing_locktime(context: simplex::TestContext) -> any
     settlement_ft.add_program_input(
         PartialInput::new(locked_settlement).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
         options_program_input(&funded.options, settlement_branch),
-        RequiredSignature::None,
+        None,
     );
     settlement_ft.add_input(
         PartialInput::new(grantor_token_input).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     settlement_ft.add_input(
         PartialInput::new(get_lbtc_utxo(&context)?).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
-        RequiredSignature::NativeEcdsa,
+        Some(NativeSignature::Ecdsa),
     );
     settlement_ft.add_output(PartialOutput::new(
         Script::new_op_return(b"burn"),
@@ -246,8 +246,8 @@ fn settle_options_rejects_missing_locktime(context: simplex::TestContext) -> any
         parameters.settlement_asset_id,
     ));
 
-    let (pst, _) = settlement_ft.extract_pst();
-    let witness = Options::get_witness(settlement_branch).build_witness();
+    let (pst, _) = settlement_ft.extract_pst()?;
+    let witness = Options::get_witness(settlement_branch).into();
     let program_error = funded
         .options
         .get_program()

@@ -9,9 +9,9 @@ use crate::program_builder::options::{
 use contracts::programs::options::{Options, OptionsBranch};
 use contracts::programs::program::SimplexProgram;
 
-use simplex::program::{ProgramError, ProgramTrait, WitnessTrait};
+use simplex::program::{ProgramError, ProgramTrait};
 use simplex::simplicityhl::elements::{Script, Sequence};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, RequiredSignature};
+use simplex::transaction::{FinalTransaction, NativeSignature, PartialInput, PartialOutput};
 
 #[simplex::test]
 fn expire_options(context: simplex::TestContext) -> anyhow::Result<()> {
@@ -37,13 +37,10 @@ fn expire_options(context: simplex::TestContext) -> anyhow::Result<()> {
                 collateral_amount: TOTAL_COLLATERAL_AMOUNT,
             },
         ),
-        RequiredSignature::None,
+        None,
     );
     for input in [grantor_token_input, get_lbtc_utxo(&context)?] {
-        ft.add_input(
-            locked_input(input, locktime),
-            RequiredSignature::NativeEcdsa,
-        );
+        ft.add_input(locked_input(input, locktime), Some(NativeSignature::Ecdsa));
     }
     ft.add_output(PartialOutput::new(
         Script::new_op_return(b"burn"),
@@ -121,13 +118,10 @@ fn expire_options_with_change(context: simplex::TestContext) -> anyhow::Result<(
                 collateral_amount: returned_collateral_amount,
             },
         ),
-        RequiredSignature::None,
+        None,
     );
     for input in [grantor_token_input, get_lbtc_utxo(&context)?] {
-        ft.add_input(
-            locked_input(input, locktime),
-            RequiredSignature::NativeEcdsa,
-        );
+        ft.add_input(locked_input(input, locktime), Some(NativeSignature::Ecdsa));
     }
     ft.add_output(PartialOutput::new(
         funded.options.get_script_pubkey(),
@@ -193,12 +187,12 @@ fn expire_options_rejects_missing_locktime(context: simplex::TestContext) -> any
     ft.add_program_input(
         PartialInput::new(locked_collateral).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
         options_program_input(&funded.options, expiry_branch),
-        RequiredSignature::None,
+        None,
     );
     for input in [grantor_token_input, get_lbtc_utxo(&context)?] {
         ft.add_input(
             PartialInput::new(input).with_sequence(Sequence::ENABLE_LOCKTIME_NO_RBF),
-            RequiredSignature::NativeEcdsa,
+            Some(NativeSignature::Ecdsa),
         );
     }
     ft.add_output(PartialOutput::new(
@@ -212,8 +206,8 @@ fn expire_options_rejects_missing_locktime(context: simplex::TestContext) -> any
         parameters.collateral_asset_id,
     ));
 
-    let (pst, _) = ft.extract_pst();
-    let witness = Options::get_witness(expiry_branch).build_witness();
+    let (pst, _) = ft.extract_pst()?;
+    let witness = Options::get_witness(expiry_branch).into();
     let program_error = funded
         .options
         .get_program()

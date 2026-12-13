@@ -32,12 +32,12 @@ impl From<OptionsParameters> for OptionsArguments {
             expiry_time: value.expiry_time,
             collateral_per_contract: value.collateral_per_contract,
             settlement_per_contract: value.settlement_per_contract,
-            collateral_asset_id: value.collateral_asset_id.into_inner().0,
-            settlement_asset_id: value.settlement_asset_id.into_inner().0,
-            option_token_asset: value.option_token_asset.into_inner().0,
-            option_reissuance_token_asset: value.option_reissuance_token_asset.into_inner().0,
-            grantor_token_asset: value.grantor_token_asset.into_inner().0,
-            grantor_reissuance_token_asset: value.grantor_reissuance_token_asset.into_inner().0,
+            collateral_asset_id: value.collateral_asset_id.to_byte_array(),
+            settlement_asset_id: value.settlement_asset_id.to_byte_array(),
+            option_token_asset: value.option_token_asset.to_byte_array(),
+            option_reissuance_token_asset: value.option_reissuance_token_asset.to_byte_array(),
+            grantor_token_asset: value.grantor_token_asset.to_byte_array(),
+            grantor_reissuance_token_asset: value.grantor_reissuance_token_asset.to_byte_array(),
         }
     }
 }

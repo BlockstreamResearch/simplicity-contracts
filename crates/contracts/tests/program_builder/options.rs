@@ -21,19 +21,19 @@ use contracts::programs::options::{
 };
 use contracts::programs::program::SimplexProgram;
 
-use simplex::program::{ProgramTrait, WitnessTrait};
+use simplex::program::ProgramTrait;
 use simplex::signer::SignerTrait;
 use simplex::simplicityhl::elements::secp256k1_zkp::Tweak;
 use simplex::simplicityhl::elements::{
-    AssetId, ContractHash, EcdsaSighashType, OutPoint, Script, TxOutSecrets, Txid,
+    AssetBlindingNonce, AssetEntropy, AssetId, ContractHash, EcdsaSighashType, OutPoint, Script,
+    TxOutSecrets, Txid, Witness,
     confidential::{AssetBlindingFactor, ValueBlindingFactor},
     pset::PartiallySignedTransaction,
     secp256k1_zkp::{Secp256k1, rand::thread_rng},
 };
-use simplex::simplicityhl::simplicity::hashes::Hash;
 use simplex::transaction::partial_input::IssuanceInput;
 use simplex::transaction::{
-    FinalTransaction, PartialInput, PartialOutput, ProgramInput, RequiredSignature, UTXO,
+    FinalTransaction, NativeSignature, PartialInput, PartialOutput, ProgramInput, UTXO,
 };
 
 const OPTION_ISSUANCE_CONTRACT_HASH: [u8; 32] = [1; 32];
@@ -185,20 +185,23 @@ pub fn create_options(
 ) -> anyhow::Result<CreatedOptionsState> {
     let signer = context.get_default_signer();
     let creation_fee = 500_u64;
-    let creation_input_total = prepared.option_issuance_source.amount()
-        + prepared.grantor_issuance_source.amount()
-        + prepared.creation_fee_source.amount();
+    let creation_input_total = prepared.option_issuance_source.amount()?
+        + prepared.grantor_issuance_source.amount()?
+        + prepared.creation_fee_source.amount()?;
     let creation_change = creation_input_total
         .checked_sub(creation_fee)
         .ok_or_else(|| anyhow::anyhow!("creation inputs do not cover the fee"))?;
 
     let mut option_input = PartialInput::new(prepared.option_issuance_source.clone()).to_input();
-    option_input.issuance_asset_entropy = Some(OPTION_ISSUANCE_CONTRACT_HASH);
+    option_input.issuance_asset_entropy =
+        Some(AssetEntropy::from_byte_array(OPTION_ISSUANCE_CONTRACT_HASH));
     option_input.issuance_inflation_keys = Some(1);
     option_input.blinded_issuance = Some(0x00);
 
     let mut grantor_input = PartialInput::new(prepared.grantor_issuance_source.clone()).to_input();
-    grantor_input.issuance_asset_entropy = Some(GRANTOR_ISSUANCE_CONTRACT_HASH);
+    grantor_input.issuance_asset_entropy = Some(AssetEntropy::from_byte_array(
+        GRANTOR_ISSUANCE_CONTRACT_HASH,
+    ));
     grantor_input.issuance_inflation_keys = Some(1);
     grantor_input.blinded_issuance = Some(0x00);
 
@@ -244,30 +247,15 @@ pub fn create_options(
     let input_secrets = HashMap::from([
         (
             0_usize,
-            TxOutSecrets::new(
-                prepared.option_issuance_source.asset(),
-                AssetBlindingFactor::zero(),
-                prepared.option_issuance_source.amount(),
-                ValueBlindingFactor::zero(),
-            ),
+            explicit_txout_secrets(&prepared.option_issuance_source)?,
         ),
         (
             1_usize,
-            TxOutSecrets::new(
-                prepared.grantor_issuance_source.asset(),
-                AssetBlindingFactor::zero(),
-                prepared.grantor_issuance_source.amount(),
-                ValueBlindingFactor::zero(),
-            ),
+            explicit_txout_secrets(&prepared.grantor_issuance_source)?,
         ),
         (
             2_usize,
-            TxOutSecrets::new(
-                prepared.creation_fee_source.asset(),
-                AssetBlindingFactor::zero(),
-                prepared.creation_fee_source.amount(),
-                ValueBlindingFactor::zero(),
-            ),
+            explicit_txout_secrets(&prepared.creation_fee_source)?,
         ),
     ]);
     pst.blind_last(&mut thread_rng(), &Secp256k1::new(), &input_secrets)
@@ -275,12 +263,12 @@ pub fn create_options(
 
     for input_index in 0..pst.inputs().len() {
         let (public_key, signature) = signer
-            .sign_input(&pst, input_index)
+            .sign_input(&pst, input_index, None)
             .context("create_options sign input")?;
         let mut raw_sig = signature.serialize_der().to_vec();
         raw_sig.push(EcdsaSighashType::All as u8);
         pst.inputs_mut()[input_index].final_script_witness =
-            Some(vec![raw_sig, public_key.to_bytes()]);
+            Some(Witness::from(vec![raw_sig, public_key.to_bytes()]));
     }
 
     let creation_tx = pst.extract_tx().context("create_options extract tx")?;
@@ -373,14 +361,16 @@ pub fn fund_options(
         .ok_or_else(|| anyhow::anyhow!("missing funding fee input"))?;
     let funding_fee = 500_u64;
     let funding_change = fee_input
-        .amount()
+        .amount()?
         .checked_sub(funding_fee)
         .ok_or_else(|| anyhow::anyhow!("funding fee input does not cover the fee"))?;
 
     let mut option_input = PartialInput::new(created.option_reissuance_token.clone()).to_input();
     let option_issuance =
         IssuanceInput::new_reissuance(contract_count, created.option_issuance_entropy).to_input();
-    option_input.issuance_blinding_nonce = Some(Tweak::from_inner(option_input_abf)?);
+    option_input.issuance_blinding_nonce = Some(AssetBlindingNonce::from_blinding_factor(
+        option_input_secrets.asset_bf,
+    ));
     option_input.issuance_value_amount = option_issuance.issuance_value_amount;
     option_input.issuance_asset_entropy = option_issuance.issuance_asset_entropy;
     option_input.blinded_issuance = option_issuance.blinded_issuance;
@@ -388,7 +378,9 @@ pub fn fund_options(
     let mut grantor_input = PartialInput::new(created.grantor_reissuance_token.clone()).to_input();
     let grantor_issuance =
         IssuanceInput::new_reissuance(contract_count, created.grantor_issuance_entropy).to_input();
-    grantor_input.issuance_blinding_nonce = Some(Tweak::from_inner(grantor_input_abf)?);
+    grantor_input.issuance_blinding_nonce = Some(AssetBlindingNonce::from_blinding_factor(
+        grantor_input_secrets.asset_bf,
+    ));
     grantor_input.issuance_value_amount = grantor_issuance.issuance_value_amount;
     grantor_input.issuance_asset_entropy = grantor_issuance.issuance_asset_entropy;
     grantor_input.blinded_issuance = grantor_issuance.blinded_issuance;
@@ -460,8 +452,8 @@ pub fn fund_options(
     let input_secrets = HashMap::from([
         (0_usize, option_input_secrets),
         (1_usize, grantor_input_secrets),
-        (2_usize, explicit_txout_secrets(&collateral_input)),
-        (3_usize, explicit_txout_secrets(&fee_input)),
+        (2_usize, explicit_txout_secrets(&collateral_input)?),
+        (3_usize, explicit_txout_secrets(&fee_input)?),
     ]);
     pst.blind_last(&mut thread_rng(), &Secp256k1::new(), &input_secrets)
         .context("fund_options blind outputs")?;
@@ -490,28 +482,30 @@ pub fn fund_options(
             output_grantor_vbf: tweak_to_bytes(grantor_output_secrets.value_bf.into_inner()),
         },
     })
-    .build_witness();
+    .into();
 
     let program = created.options.get_program().clone();
     pst.inputs_mut()[0].final_script_witness = Some(
         program
             .finalize(&pst, &funding_witness, 0, context.get_network())
-            .context("fund_options finalize option reissuance input")?,
+            .context("fund_options finalize option reissuance input")?
+            .into(),
     );
     pst.inputs_mut()[1].final_script_witness = Some(
         program
             .finalize(&pst, &funding_witness, 1, context.get_network())
-            .context("fund_options finalize grantor reissuance input")?,
+            .context("fund_options finalize grantor reissuance input")?
+            .into(),
     );
 
     for input_index in [2_usize, 3_usize] {
         let (public_key, signature) = signer
-            .sign_input(&pst, input_index)
+            .sign_input(&pst, input_index, None)
             .context("fund_options sign input")?;
         let mut raw_sig = signature.serialize_der().to_vec();
         raw_sig.push(EcdsaSighashType::All as u8);
         pst.inputs_mut()[input_index].final_script_witness =
-            Some(vec![raw_sig, public_key.to_bytes()]);
+            Some(Witness::from(vec![raw_sig, public_key.to_bytes()]));
     }
 
     let funding_tx = pst.extract_tx().context("fund_options extract final tx")?;
@@ -578,7 +572,7 @@ pub fn setup_funded_options(
 pub fn options_program_input(options: &Options, branch: OptionsBranch) -> ProgramInput {
     ProgramInput::new(
         Box::new(options.get_program().clone()),
-        Box::new(Options::get_witness(branch)),
+        Options::get_witness(branch),
     )
 }
 
@@ -628,17 +622,14 @@ pub fn exercise_options_fully(
                 settlement_amount: EXPECTED_SETTLEMENT_AMOUNT,
             },
         ),
-        RequiredSignature::None,
+        None,
     );
     for input in [
         option_token_input,
         settlement_input,
         get_lbtc_utxo(context)?,
     ] {
-        ft.add_input(
-            locked_input(input, locktime),
-            RequiredSignature::NativeEcdsa,
-        );
+        ft.add_input(locked_input(input, locktime), Some(NativeSignature::Ecdsa));
     }
     ft.add_output(PartialOutput::new(
         Script::new_op_return(b"burn"),
@@ -685,11 +676,11 @@ fn tweak_to_bytes(tweak: Tweak) -> [u8; 32] {
     bytes
 }
 
-fn explicit_txout_secrets(utxo: &UTXO) -> TxOutSecrets {
-    TxOutSecrets::new(
-        utxo.asset(),
+fn explicit_txout_secrets(utxo: &UTXO) -> anyhow::Result<TxOutSecrets> {
+    Ok(TxOutSecrets::new(
+        utxo.asset()?,
         AssetBlindingFactor::zero(),
-        utxo.amount(),
+        utxo.amount()?,
         ValueBlindingFactor::zero(),
-    )
+    ))
 }
