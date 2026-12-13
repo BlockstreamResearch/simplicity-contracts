@@ -21,3 +21,19 @@ Warning: no compiler version directive at the top of the file; consider adding `
 cmr=4ecdd17e49452f4ab131456623ac92e25b5e6658816d0c8dccb98a6807a21bb1 nodes=499 witnesses=2 hidden_edges=4 fail_sites=4 jets=bip_0340_verify,check_lock_time,current_index,div_mod_64,eq_1,eq_256,eq_32,eq_64,input_amount,input_script_hash,le_32,multiply_64,output_amount,output_script_hash,sig_all_hash,subtract_64,verify
 ```
 
+#### Setup of lake workspace 
+
+We did a setup of lake project.
+
+Firstly: 
+```bash
+echo 'leanprover/lean4:v4.31.0' > lean-toolchain
+```
+
+Then created `lakefile.toml` and ran:
+```bash
+lake update
+lake build Contracts.OptionOffer.Live
+```
+
+Both passed. 

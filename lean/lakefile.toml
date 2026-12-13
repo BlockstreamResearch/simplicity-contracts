@@ -1,0 +1,10 @@
+name = "contracts"
+
+[[require]]
+name = "simplicity2lean"
+git = "https://github.com/KyrylR/simplicity2lean"
+rev = "v0.2.0"
+subDir = "lean"
+
+[[lean_lib]]
+name = "Contracts"
