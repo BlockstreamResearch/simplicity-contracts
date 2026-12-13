@@ -37,3 +37,13 @@ lake build Contracts.OptionOffer.Live
 ```
 
 Both passed. 
+
+#### Create a first policy 
+
+We created a `lean/Contracts/OptionOffer/Policy.lean` (see it to understand which policy we are trying to prove)
+
+The 
+```bash
+lake build Contracts.OptionOffer.Policy
+```
+has passed. 
