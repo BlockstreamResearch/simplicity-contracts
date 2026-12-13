@@ -53,3 +53,15 @@ has passed.
 We created a `lean/Contracts/OptionOffer/Spec.lean` (see it to understand the details of specifying a proof for the desired policy)
 
 The important conceptual shift is that we are writing a function that consumes arbitrary execution conditions and produces mathematical evidence that our policy holds.
+
+#### Complete the safety part of the Spec
+
+We formally established that every successful execution of our extracted 
+Option Offer contract requires the current input index to be either 0 or 1.
+
+The natural next step is **liveness**.
+
+We've proved that every successful execution satisfies our policy. 
+Now we'll want to prove that at least one successful execution actually exists.
+
+Otherwise, a contract that always fails would satisfy our policy too.
