@@ -47,3 +47,9 @@ The
 lake build Contracts.OptionOffer.Policy
 ```
 has passed. 
+
+#### Preparing a spec to prove the policy 
+
+We created a `lean/Contracts/OptionOffer/Spec.lean` (see it to understand the details of specifying a proof for the desired policy)
+
+The important conceptual shift is that we are writing a function that consumes arbitrary execution conditions and produces mathematical evidence that our policy holds.
