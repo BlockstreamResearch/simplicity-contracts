@@ -65,3 +65,13 @@ We've proved that every successful execution satisfies our policy.
 Now we'll want to prove that at least one successful execution actually exists.
 
 Otherwise, a contract that always fails would satisfy our policy too.
+
+In safety part we mainly want to be able to ensure that the contract would be executed within 
+
+#### Complete the liveness part 
+
+The next step of liveness is completed, see the Spec.lean.
+
+### Verifying a claim (a claim is combination of safety and liveness)
+
+TBD

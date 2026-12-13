@@ -1,6 +1,7 @@
 import Contracts.OptionOffer.Skel
 import Contracts.OptionOffer.Policy
 import Examples.Common
+import Contracts.OptionOffer.Live
 
 open Simplicity Simplicity2Lean Examples.Common
 
@@ -74,5 +75,40 @@ theorem certified : ElementsCertified cmr skel Policy :=
     --
     -- For those shapes, the WP reduces to `True`, which `trivial` proves automatically.
     | .unit | .pair _ _ | .inr .unit | .inr (.pair _ _) => trivial
+
+private def withdrawEnv : ElementsEnv :=
+  let asset := Hash256.ofBitVec 0x3333333333333333333333333333333333333333333333333333333333333333
+
+  let input := Elements.prepareInput
+    ⟨.zero, 0, 0xffffffff, .zero, none, .zero⟩ none
+    (.explicit asset) (.explicit 100)
+    ⟨.zero, .zero, .absent, .absent, [], []⟩
+
+  let output := Elements.prepareOutput
+    (.explicit asset) (.explicit 100) .absent [0x51] [] []
+
+  Elements.run (Elements.prepareCache ⟨⟨2, 0, .zero⟩, [input], [output]⟩)
+    ⟨0xbe, .ofBitVec (BitVec.ofNat 256 Secp.G.1), cmr, []⟩ .zero 0
+
+private def withdrawWitness : Witness where
+  w0 := testSig withdrawEnv .one
+  w1 := .inr (.inl ())
+
+theorem live : ElementsLive cmr skel prog := by
+  refine ⟨withdrawEnv, withdrawWitness, ?_, rfl,
+    prog_agree withdrawWitness, ?_⟩
+  · exact {
+    inputs := fun _ h => ⟨_, _, _, _, _, List.mem_singleton.mp h⟩
+    outputs := fun _ h => ⟨_, _, _, _, _, _, List.mem_singleton.mp h⟩
+    counts := by decide
+    hashes := rfl
+    current := by decide
+    path := by decide
+    computed := rfl
+  }
+  · decide +kernel
+
+theorem claim : Claim cmr Policy :=
+  claim_of_certified_live certified live
 
 end Contracts.OptionOffer
